@@ -260,6 +260,7 @@
                     <select id="statusFilter" class="w-full md:w-56 bg-slate-50 border border-slate-200 text-sm font-bold text-slate-700 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-blue-500 shadow-sm cursor-pointer transition-all">
                         <option value="all">📝 Show All Requests</option>
                         <option value="Approved">✅ Approved Only</option>
+                        <option value="Draft Ready">📝 Draft Ready</option>
                         <option value="Pending">⏳ Pending Only</option>
                     </select>
                 </div>
@@ -581,7 +582,10 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
                     document.getElementById('modalStaffName').innerText = p.staffName || 'Staff';
                     document.getElementById('modalKeyMessage').innerText = p.keyMessage || '';
                     document.getElementById('modalCategoryBadge').innerText = p.category || 'Request';
-                    document.getElementById('modalFacilityBadge').innerText = p.facility && p.facility.includes('Clarence') ? 'CRAC' : 'Yamba';
+                    const isCracModal = p.facility && p.facility.includes('Clarence');
+                    const facBadgeEl = document.getElementById('modalFacilityBadge');
+                    facBadgeEl.innerText = isCracModal ? 'CRAC' : 'Yamba';
+                    facBadgeEl.className = `inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase border tracking-widest ${isCracModal ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-teal-700 bg-teal-50 border-teal-200'}`;
                     document.getElementById('modalLocalBadge').classList.toggle('hidden', !p.isLocalTest);
 
                     // Deliverable Badges
@@ -1020,11 +1024,13 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
                 if (statusVal !== 'all' && d.status !== statusVal) return;
                 
                 const isApproved = d.status === 'Approved';
+                const isDraftReady = d.status === 'Draft Ready';
                 const isCrac = d.facility && d.facility.includes('Clarence');
                 
                 const bgColor = isCrac ? (isApproved ? '#2563eb' : '#bfdbfe') : (isApproved ? '#0d9488' : '#99f6e4');
+                const borderColor = isDraftReady ? (isCrac ? '#2563eb' : '#0d9488') : bgColor;
                 const txtColor = isApproved ? '#ffffff' : '#1e293b';
-                const statusEmoji = d.isLocalTest ? '🧪 ' : (isApproved ? '✅ ' : '⏳ ');
+                const statusEmoji = d.isLocalTest ? '🧪 ' : (isApproved ? '✅ ' : (isDraftReady ? '📝 ' : '⏳ '));
                 
                 const channels = d.channels || [];
                 const parts = [];
@@ -1037,7 +1043,7 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
                     title: statusEmoji + d.title + channelsStr, 
                     start: d.date, 
                     backgroundColor: bgColor,
-                    borderColor: bgColor,
+                    borderColor: borderColor,
                     textColor: txtColor,
                     extendedProps: d 
                 });
