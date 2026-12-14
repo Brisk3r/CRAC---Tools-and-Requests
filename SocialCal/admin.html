@@ -272,6 +272,7 @@
                                 <option value="Community Event">Event / BBQ / Fun Day</option>
                                 <option value="Staff Spotlight">Staff Spotlight / Careers</option>
                                 <option value="Health Fitness">Health &amp; Fitness / Aqua</option>
+                                <option value="WE SWIM / Safe Waters">WE SWIM / Safe Waters (Grant)</option>
                                 <option value="__custom__">✏️ Other / Custom Category...</option>
                             </select>
                             <input type="text" id="categoryCustomInput" placeholder="Enter custom category..." class="hidden mt-2 w-full bg-white border border-blue-200 rounded-lg p-1.5 text-xs font-bold text-blue-900 outline-none focus:ring-2 focus:ring-blue-500">
@@ -1408,8 +1409,18 @@
             }
         });
 
+        function isGrantRequest(d) {
+            return Boolean(
+                (d && d.category && /we\s*swim|safe\s*waters|grant/i.test(d.category)) ||
+                (d && d.title && /we\s*swim|safe\s*waters/i.test(d.title))
+            );
+        }
+
         function getCategoryBadgeHtml(cat) {
             const c = cat || 'General';
+            if (/we\s*swim|safe\s*waters|grant/i.test(c)) {
+                return `<span class="px-2 py-0.5 bg-orange-100 text-orange-800 border border-orange-300 rounded text-[8px] font-black uppercase tracking-wider flex items-center gap-1">🟠 ${c}</span>`;
+            }
             if (/maintenance|closure|important|notice/i.test(c)) {
                 return `<span class="px-2 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded text-[8px] font-black uppercase tracking-wider flex items-center gap-1">⚠️ ${c}</span>`;
             }
@@ -1505,16 +1516,19 @@
             } else {
                 filtered.forEach(data => {
                     const isClarence = data.facility && data.facility.includes('Clarence');
+                    const isGrant = isGrantRequest(data);
 
                     const card = document.createElement('div');
-                    card.className = `bg-white rounded-2xl border transition-all cursor-pointer group flex flex-col overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-0.5 ${
-                        isClarence ? 'border-slate-100 border-l-[6px] border-l-blue-600' : 'border-slate-100 border-l-[6px] border-l-teal-600'
+                    card.className = `rounded-2xl border transition-all cursor-pointer group flex flex-col overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-0.5 ${
+                        isGrant
+                            ? 'bg-orange-50/40 border-orange-200 border-l-[6px] border-l-orange-500'
+                            : (isClarence ? 'bg-white border-slate-100 border-l-[6px] border-l-blue-600' : 'bg-white border-slate-100 border-l-[6px] border-l-teal-600')
                     }`;
 
                     const thumbContent = data.assetUrl 
                         ? `<img src="${data.assetUrl}" class="w-full h-32 object-cover bg-slate-100">`
-                        : `<div class="w-full h-32 ${isClarence ? 'bg-gradient-to-br from-blue-50/80 to-slate-50' : 'bg-gradient-to-br from-teal-50/80 to-slate-50'} flex items-center justify-center border-b border-slate-100 group-hover:opacity-90 transition-opacity">
-                             <div class="p-3 rounded-2xl ${isClarence ? 'bg-blue-100 text-blue-600' : 'bg-teal-100 text-teal-700'}">
+                        : `<div class="w-full h-32 ${isGrant ? 'bg-gradient-to-br from-orange-50 to-amber-50' : (isClarence ? 'bg-gradient-to-br from-blue-50/80 to-slate-50' : 'bg-gradient-to-br from-teal-50/80 to-slate-50')} flex items-center justify-center border-b border-slate-100 group-hover:opacity-90 transition-opacity">
+                             <div class="p-3 rounded-2xl ${isGrant ? 'bg-orange-100 text-orange-600' : (isClarence ? 'bg-blue-100 text-blue-600' : 'bg-teal-100 text-teal-700')}">
                                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
                              </div>
                            </div>`;
@@ -1569,18 +1583,24 @@
                 const isApproved = data.status === 'Approved';
                 const isDraftReady = data.status === 'Draft Ready';
                 const isClarence = data.facility && data.facility.includes('Clarence');
-                const prefix = `${data.isLocalTest ? '🧪 ' : ''}${isDraftReady ? '📝 ' : ''}${isClarence ? '[CRAC]' : '[YCP]'}${data.generateSign ? ' 🪧' : ''}`;
+                const isGrant = isGrantRequest(data);
+                const prefix = `${data.isLocalTest ? '🧪 ' : ''}${isDraftReady ? '📝 ' : ''}${isGrant ? '[WE SWIM] ' : ''}${isClarence ? '[CRAC]' : '[YCP]'}${data.generateSign ? ' 🪧' : ''}`;
                 
-                const eventColor = isClarence
-                    ? (isApproved ? '#2563eb' : '#60a5fa')
-                    : (isApproved ? '#0d9488' : '#2dd4bf');
+                const eventColor = isGrant
+                    ? (isApproved ? '#c2410c' : '#f97316')
+                    : (isClarence
+                        ? (isApproved ? '#2563eb' : '#60a5fa')
+                        : (isApproved ? '#0d9488' : '#2dd4bf'));
 
                 calendar.addEvent({
                     id: data.id,
                     title: `${prefix} ${data.title}`,
                     start: data.date,
                     color: eventColor,
-                    borderColor: isApproved ? '#0f172a' : isDraftReady ? (isClarence ? '#1e40af' : '#0f766e') : '#94a3b8'
+                    borderColor: isGrant
+                        ? (isApproved ? '#7c2d12' : '#9a3412')
+                        : (isApproved ? '#0f172a' : isDraftReady ? (isClarence ? '#1e40af' : '#0f766e') : '#94a3b8'),
+                    ...(isGrant ? { textColor: '#ffffff' } : {})
                 });
             });
 
@@ -1667,6 +1687,7 @@
                 items.forEach(data => {
                     const isDraftReady = data.status === 'Draft Ready';
                     const isClarence = data.facility && data.facility.includes('Clarence');
+                    const isGrant = isGrantRequest(data);
 
                     const facilityPill = isClarence 
                         ? `<span class="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-md text-[8px] font-black uppercase tracking-wider border border-blue-200 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>CRAC</span>`
@@ -1695,7 +1716,7 @@
                     const snippet = previewText.length > 140 ? previewText.substring(0, 140) + '...' : previewText;
 
                     timelineHtml += `
-                        <div data-request-id="${data.id}" class="bg-white hover:bg-slate-50/90 p-4 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-l-4 ${isClarence ? 'border-l-blue-600' : 'border-l-teal-600'}">
+                        <div data-request-id="${data.id}" class="${isGrant ? 'bg-orange-50/50 hover:bg-orange-50 border-orange-200 border-l-4 border-l-orange-500' : `bg-white hover:bg-slate-50/90 border-slate-200 border-l-4 ${isClarence ? 'border-l-blue-600' : 'border-l-teal-600'}`} p-4 rounded-xl border shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                             <div class="space-y-1.5 flex-grow">
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${facilityPill}

@@ -82,6 +82,7 @@
                         <option value="Community Event">Event / BBQ / Fun Day</option>
                         <option value="Staff Spotlight">Staff Spotlight / Careers</option>
                         <option value="Health Fitness">Health &amp; Fitness / Aqua</option>
+                        <option value="WE SWIM / Safe Waters">WE SWIM / Safe Waters (Grant)</option>
                         <option value="__custom__">✏️ Other / Custom Category...</option>
                     </select>
                     <input type="text" id="requestCategoryCustom" placeholder="Enter custom category (e.g. School Carnival, Holiday Hours)" class="hidden mt-2 w-full bg-white border border-blue-200 rounded-xl p-2.5 text-sm font-bold text-blue-900 outline-none focus:ring-2 focus:ring-blue-500 transition-all">
@@ -241,6 +242,7 @@
                         <span class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded bg-blue-200"></div> CRAC (Pending)</span>
                         <span class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded bg-teal-600"></div> Yamba (Live)</span>
                         <span class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded bg-teal-200"></div> Yamba (Pending)</span>
+                        <span class="flex items-center gap-1"><div class="w-2.5 h-2.5 rounded bg-orange-500 border border-orange-800"></div> WE SWIM Grant</span>
                     </div>
                 </div>
                 
@@ -581,7 +583,10 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
                     document.getElementById('modalTitle').innerText = p.title || info.event.title;
                     document.getElementById('modalStaffName').innerText = p.staffName || 'Staff';
                     document.getElementById('modalKeyMessage').innerText = p.keyMessage || '';
-                    document.getElementById('modalCategoryBadge').innerText = p.category || 'Request';
+                    const catBadgeEl = document.getElementById('modalCategoryBadge');
+                    catBadgeEl.innerText = p.category || 'Request';
+                    const isGrantModal = isGrantRequest(p);
+                    catBadgeEl.className = `inline-block px-2 py-0.5 rounded text-[10px] font-bold text-white uppercase tracking-widest ${isGrantModal ? 'bg-orange-500 border border-orange-800' : 'bg-blue-600'}`;
                     const isCracModal = p.facility && p.facility.includes('Clarence');
                     const facBadgeEl = document.getElementById('modalFacilityBadge');
                     facBadgeEl.innerText = isCracModal ? 'CRAC' : 'Yamba';
@@ -1013,6 +1018,13 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
             };
         });
 
+        function isGrantRequest(d) {
+            return Boolean(
+                (d.category && /we\s*swim|safe\s*waters|grant/i.test(d.category)) ||
+                (d.title && /we\s*swim|safe\s*waters/i.test(d.title))
+            );
+        }
+
         // Smart Calendar Rendering Function
         function renderCalendarEvents() {
             calendar.removeAllEvents();
@@ -1026,10 +1038,15 @@ The 50m pool will close from 6am-12pm on 14 September for pump maintenance." cla
                 const isApproved = d.status === 'Approved';
                 const isDraftReady = d.status === 'Draft Ready';
                 const isCrac = d.facility && d.facility.includes('Clarence');
+                const isGrant = isGrantRequest(d);
                 
-                const bgColor = isCrac ? (isApproved ? '#2563eb' : '#bfdbfe') : (isApproved ? '#0d9488' : '#99f6e4');
-                const borderColor = isDraftReady ? (isCrac ? '#2563eb' : '#0d9488') : bgColor;
-                const txtColor = isApproved ? '#ffffff' : '#1e293b';
+                const bgColor = isGrant
+                    ? (isApproved ? '#c2410c' : '#f97316')
+                    : (isCrac ? (isApproved ? '#2563eb' : '#bfdbfe') : (isApproved ? '#0d9488' : '#99f6e4'));
+                const borderColor = isGrant
+                    ? (isApproved ? '#7c2d12' : '#9a3412')
+                    : (isDraftReady ? (isCrac ? '#2563eb' : '#0d9488') : bgColor);
+                const txtColor = (isGrant || isApproved) ? '#ffffff' : '#1e293b';
                 const statusEmoji = d.isLocalTest ? '🧪 ' : (isApproved ? '✅ ' : (isDraftReady ? '📝 ' : '⏳ '));
                 
                 const channels = d.channels || [];
