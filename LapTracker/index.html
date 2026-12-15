@@ -114,6 +114,9 @@
 
         const TOTAL_CIRCUMFERENCE = 25760; // km
 
+        // Counter-clockwise coastline route starting at Sydney (0 km) -> Brisbane -> Cairns -> Darwin -> Broome -> Perth -> Adelaide -> Melbourne -> Hobart -> Sydney (25,760 km)
+        const COASTLINE_PATH_D = "M 630 440 C 628 440, 625 430, 620 420 C 621 415, 622 405, 625 390 C 626 380, 628 360, 630 340 C 628 338, 625 335, 620 330 C 618 320, 615 310, 610 290 C 605 285, 595 275, 580 260 C 575 255, 565 245, 550 230 C 545 220, 535 210, 520 190 C 515 185, 510 175, 500 160 C 495 155, 490 145, 480 130 C 475 120, 470 100, 460 80 C 450 100, 440 120, 430 150 C 420 170, 410 190, 400 200 C 390 190, 380 170, 370 150 C 365 140, 360 130, 350 120 C 330 115, 310 120, 290 120 C 270 135, 240 160, 220 170 C 210 170, 195 170, 180 170 C 170 175, 160 180, 150 190 C 135 200, 120 205, 100 220 C 80 230, 70 240, 50 260 C 45 270, 40 280, 40 310 C 45 340, 60 370, 70 410 C 72 420, 70 440, 80 460 C 90 470, 100 470, 120 470 C 150 470, 210 480, 250 480 C 300 480, 360 490, 410 490 C 440 500, 480 520, 520 530 C 530 535, 540 540, 550 550 C 560 540, 590 530, 610 520 C 615 500, 625 470, 630 440 Z";
+
         // Live osftools Firebase Configuration
         const firebaseConfig = {
             apiKey: "AIzaSyBHYN7jk5en7V19pMfag6l8kG3fSjR2zYY",
@@ -147,16 +150,47 @@
             const pathRef = useRef(null);
             const [swimmerPos, setSwimmerPos] = useState({ x: 630, y: 440 });
             const [pathLength, setPathLength] = useState(0);
+            const [milestonePathLengths, setMilestonePathLengths] = useState([]);
 
-            // Measure the SVG path length once it mounts
+            // Measure the SVG path length and map each milestone to its monotonic arc-length stop
             useEffect(() => {
                 const measurePath = () => {
-                    if (pathRef.current) {
-                        const len = pathRef.current.getTotalLength();
-                        setPathLength(len);
+                    if (!pathRef.current) return;
+                    const len = pathRef.current.getTotalLength();
+                    if (!len) return;
+
+                    const sampleCount = 400;
+                    const samples = [];
+                    for (let i = 0; i <= sampleCount; i++) {
+                        const dist = (i / sampleCount) * len;
+                        const pt = pathRef.current.getPointAtLength(dist);
+                        samples.push({ dist, x: pt.x, y: pt.y });
                     }
+
+                    let prevSampleIdx = 0;
+                    const mappedLengths = MILESTONES.map((m, idx) => {
+                        if (idx === 0) return 0;
+                        if (idx === MILESTONES.length - 1) return len;
+
+                        let bestIdx = prevSampleIdx;
+                        let bestDistSq = Infinity;
+                        for (let i = prevSampleIdx; i < samples.length; i++) {
+                            const dx = samples[i].x - m.x;
+                            const dy = samples[i].y - m.y;
+                            const dSq = dx * dx + dy * dy;
+                            if (dSq < bestDistSq) {
+                                bestDistSq = dSq;
+                                bestIdx = i;
+                            }
+                        }
+                        prevSampleIdx = bestIdx;
+                        return samples[bestIdx].dist;
+                    });
+
+                    setMilestonePathLengths(mappedLengths);
+                    setPathLength(len);
                 };
-                // Retry a few times since SVG may not be ready immediately
+                // Retry once mounted so SVG geometry is ready
                 const timer = setTimeout(measurePath, 200);
                 return () => clearTimeout(timer);
             }, []);
@@ -254,13 +288,34 @@
                 return Math.min(Number(pct.toFixed(2)), 100);
             }, [totals.totalKm]);
 
-            // Move swimmer dot along the path whenever km progress changes
+            // Map totalKm onto the SVG path arc-length aligned with milestone stops
+            const activePathLength = useMemo(() => {
+                if (pathLength === 0) return 0;
+                if (totals.totalKm <= 0) return 0;
+                if (totals.totalKm >= TOTAL_CIRCUMFERENCE) return pathLength;
+
+                if (milestonePathLengths.length === MILESTONES.length) {
+                    for (let i = 0; i < MILESTONES.length - 1; i++) {
+                        const startKm = MILESTONES[i].targetKm;
+                        const endKm = MILESTONES[i + 1].targetKm;
+                        if (totals.totalKm >= startKm && totals.totalKm <= endKm) {
+                            const spanKm = endKm - startKm || 1;
+                            const segPct = (totals.totalKm - startKm) / spanKm;
+                            const startLen = milestonePathLengths[i];
+                            const endLen = milestonePathLengths[i + 1];
+                            return startLen + segPct * (endLen - startLen);
+                        }
+                    }
+                }
+                return Math.min(challengePercentage / 100, 1) * pathLength;
+            }, [totals.totalKm, pathLength, milestonePathLengths, challengePercentage]);
+
+            // Move swimmer dot along the path whenever mapped progress changes
             useEffect(() => {
                 if (!pathRef.current || pathLength === 0) return;
-                const pct = Math.min(challengePercentage / 100, 1);
-                const point = pathRef.current.getPointAtLength(pct * pathLength);
+                const point = pathRef.current.getPointAtLength(activePathLength);
                 setSwimmerPos({ x: point.x, y: point.y });
-            }, [challengePercentage, pathLength]);
+            }, [activePathLength, pathLength]);
 
             // Find current milestone location
             const currentMilestoneIndex = useMemo(() => {
@@ -695,14 +750,16 @@
 
                                             {/* Dashed background coast path */}
                                             <path id="coastline-background-path" 
-                                                d="M 630 440 C 625 470, 615 500, 610 520 C 590 530, 560 540, 550 550 C 540 540, 530 535, 520 530 C 480 520, 440 500, 410 490 C 360 490, 300 480, 250 480 C 210 480, 150 470, 120 470 C 100 470, 90 470, 80 460 C 70 440, 72 420, 70 410 C 60 370, 45 340, 40 310 C 40 280, 45 270, 50 260 C 70 240, 80 230, 100 220 C 120 205, 135 200, 150 190 C 160 180, 170 175, 180 170 C 195 170, 210 170, 220 170 C 240 160, 270 135, 290 120 C 310 120, 330 115, 350 120 C 360 130, 365 140, 370 150 C 380 170, 390 190, 400 200 C 410 190, 420 170, 430 150 C 440 120, 450 100, 460 80 C 470 100, 475 120, 480 130 C 490 145, 495 155, 500 160 C 510 175, 515 185, 520 190 C 535 210, 545 220, 550 230 C 565 245, 575 255, 580 260 C 595 275, 605 285, 610 290 C 615 310, 618 320, 620 330 C 625 335, 628 338, 630 340 C 628 360, 626 380, 625 390 C 622 405, 621 415, 620 420 C 625 430, 628 440, 630 440 Z" 
+                                                d={COASTLINE_PATH_D}
                                                 fill="none" stroke="rgba(255, 255, 255, 0.1)" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
 
                                             {/* Dynamic Active Progress Coastline Path */}
                                             <path id="coastline-path" ref={pathRef}
-                                                d="M 630 440 C 625 470, 615 500, 610 520 C 590 530, 560 540, 550 550 C 540 540, 530 535, 520 530 C 480 520, 440 500, 410 490 C 360 490, 300 480, 250 480 C 210 480, 150 470, 120 470 C 100 470, 90 470, 80 460 C 70 440, 72 420, 70 410 C 60 370, 45 340, 40 310 C 40 280, 45 270, 50 260 C 70 240, 80 230, 100 220 C 120 205, 135 200, 150 190 C 160 180, 170 175, 180 170 C 195 170, 210 170, 220 170 C 240 160, 270 135, 290 120 C 310 120, 330 115, 350 120 C 360 130, 365 140, 370 150 C 380 170, 390 190, 400 200 C 410 190, 420 170, 430 150 C 440 120, 450 100, 460 80 C 470 100, 475 120, 480 130 C 490 145, 495 155, 500 160 C 510 175, 515 185, 520 190 C 535 210, 545 220, 550 230 C 565 245, 575 255, 580 260 C 595 275, 605 285, 610 290 C 615 310, 618 320, 620 330 C 625 335, 628 338, 630 340 C 628 360, 626 380, 625 390 C 622 405, 621 415, 620 420 C 625 430, 628 440, 630 440 Z" 
+                                                d={COASTLINE_PATH_D}
                                                 fill="none" stroke="url(#coastGradient)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" 
-                                                strokeDasharray={pathLength} strokeDashoffset={pathLength - (pathLength * challengePercentage) / 100}
+                                                strokeDasharray={pathLength || 1}
+                                                strokeDashoffset={pathLength > 0 ? pathLength - activePathLength : 1}
+                                                opacity={pathLength > 0 ? 1 : 0}
                                                 className="transition-all duration-1000" />
 
                                             {/* Coast Gradient Definition */}
